@@ -32,9 +32,15 @@ export function ForgotPasswordForm({
     setError(null)
 
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/update-password`,
-      })
+      const redirectTo = new URL("/auth/callback", window.location.origin)
+      redirectTo.searchParams.set("next", "/auth/update-password")
+
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        {
+          redirectTo: redirectTo.toString(),
+        }
+      )
       if (error) throw error
       setSuccess(true)
     } catch (err: unknown) {
@@ -52,11 +58,17 @@ export function ForgotPasswordForm({
             <CardTitle>이메일을 확인하세요</CardTitle>
             <CardDescription>비밀번호 재설정 안내를 보냈습니다</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">
-              이메일과 비밀번호로 가입하신 경우, 비밀번호 재설정 메일을 받게
-              됩니다.
+              가입된 이메일이라면 재설정 링크가 발송됩니다. 메일 안의 링크를
+              누르면 새 비밀번호 입력 화면으로 이동합니다.
             </p>
+            <Link
+              href="/auth/login"
+              className="text-sm underline underline-offset-4"
+            >
+              로그인으로 돌아가기
+            </Link>
           </CardContent>
         </Card>
       ) : (

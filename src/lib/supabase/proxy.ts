@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
+import { isEmailVerified } from "@/lib/auth"
 import type { Database } from "@/lib/database.types"
 
 function isPublicPath(pathname: string) {
@@ -22,15 +23,32 @@ function getSupabaseEnv() {
   return { url, key }
 }
 
-export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  })
+function withNoStore(response: NextResponse) {
+  response.headers.set("Cache-Control", "private, no-store")
+  return response
+}
 
-  // Prevent CDNs / browsers from caching authenticated HTML.
-  supabaseResponse.headers.set("Cache-Control", "private, no-store")
+export async function updateSession(request: NextRequest) {
+  let supabaseResponse = withNoStore(
+    NextResponse.next({
+      request,
+    })
+  )
 
   const { url, key } = getSupabaseEnv()
+  const { pathname, searchParams } = request.nextUrl
+
+  // If a recovery/signup PKCE code lands on Site URL `/`, forward it to callback.
+  if (pathname === "/" && searchParams.has("code")) {
+    const callbackUrl = request.nextUrl.clone()
+    callbackUrl.pathname = "/auth/callback"
+    if (!callbackUrl.searchParams.get("next")) {
+      // Prefer password update for orphaned recovery codes; signup should
+      // use an explicit redirectTo with next=/dashboard.
+      callbackUrl.searchParams.set("next", "/auth/update-password")
+    }
+    return withNoStore(NextResponse.redirect(callbackUrl))
+  }
 
   const supabase = createServerClient<Database>(url, key, {
     cookies: {
@@ -39,10 +57,11 @@ export async function updateSession(request: NextRequest) {
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-        supabaseResponse = NextResponse.next({
-          request,
-        })
-        supabaseResponse.headers.set("Cache-Control", "private, no-store")
+        supabaseResponse = withNoStore(
+          NextResponse.next({
+            request,
+          })
+        )
         cookiesToSet.forEach(({ name, value, options }) =>
           supabaseResponse.cookies.set(name, value, options)
         )
@@ -57,12 +76,25 @@ export async function updateSession(request: NextRequest) {
     },
   })
 
-  // Validate the user with the Auth server so we never trust a stale cookie alone.
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const { pathname } = request.nextUrl
+  const copyCookies = (target: NextResponse) => {
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      target.cookies.set(cookie.name, cookie.value)
+    })
+    return withNoStore(target)
+  }
+
+  // Unverified sessions must not reach protected app routes.
+  if (user && !isEmailVerified(user) && !pathname.startsWith("/auth")) {
+    await supabase.auth.signOut()
+    const redirectResponse = NextResponse.redirect(
+      new URL("/auth/verify-email", request.url)
+    )
+    return copyCookies(redirectResponse)
+  }
 
   if (!user && !isPublicPath(pathname)) {
     const redirectResponse = NextResponse.redirect(
@@ -71,28 +103,22 @@ export async function updateSession(request: NextRequest) {
         request.url
       )
     )
-    redirectResponse.headers.set("Cache-Control", "private, no-store")
-    // Copy refreshed cookies if any were set during getUser().
-    supabaseResponse.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie.name, cookie.value)
-    })
-    return redirectResponse
+    return copyCookies(redirectResponse)
   }
 
+  // Keep update-password reachable during recovery sessions.
   if (
     user &&
+    isEmailVerified(user) &&
     (pathname === "/auth/login" ||
       pathname === "/auth/sign-up" ||
-      pathname === "/auth/forgot-password")
+      pathname === "/auth/verify-email" ||
+      pathname === "/auth/sign-up-success")
   ) {
     const redirectResponse = NextResponse.redirect(
       new URL("/dashboard", request.url)
     )
-    redirectResponse.headers.set("Cache-Control", "private, no-store")
-    supabaseResponse.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie.name, cookie.value)
-    })
-    return redirectResponse
+    return copyCookies(redirectResponse)
   }
 
   return supabaseResponse

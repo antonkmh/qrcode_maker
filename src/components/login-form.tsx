@@ -13,9 +13,24 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { isEmailVerified } from "@/lib/auth"
 import { safeNextPath } from "@/lib/safe-next-path"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+
+function mapLoginError(message: string) {
+  const lower = message.toLowerCase()
+  if (
+    lower.includes("email not confirmed") ||
+    lower.includes("not confirmed")
+  ) {
+    return "이메일 인증이 완료되지 않았습니다. 메일함의 인증 링크를 확인해 주세요."
+  }
+  if (lower.includes("invalid login credentials")) {
+    return "이메일 또는 비밀번호가 올바르지 않습니다."
+  }
+  return message
+}
 
 export function LoginForm({
   className,
@@ -33,16 +48,24 @@ export function LoginForm({
     setError(null)
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
         password,
       })
       if (error) throw error
+
+      if (!isEmailVerified(data.user)) {
+        await supabase.auth.signOut()
+        window.location.assign("/auth/verify-email")
+        return
+      }
+
       const next = new URLSearchParams(window.location.search).get("next")
-      // Hard navigation avoids showing another account's cached dashboard.
       window.location.assign(safeNextPath(next, "/dashboard"))
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "오류가 발생했습니다")
+      const message =
+        err instanceof Error ? err.message : "오류가 발생했습니다"
+      setError(mapLoginError(message))
       setIsLoading(false)
     }
   }
@@ -53,7 +76,7 @@ export function LoginForm({
         <CardHeader>
           <CardTitle>로그인</CardTitle>
           <CardDescription>
-            이메일과 비밀번호로 계정에 로그인하세요
+            이메일 인증이 완료된 계정으로 로그인하세요
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -97,6 +120,15 @@ export function LoginForm({
               계정이 없으신가요?{" "}
               <Link href="/auth/sign-up" className="underline underline-offset-4">
                 회원가입
+              </Link>
+            </p>
+            <p className="text-center text-sm text-muted-foreground">
+              인증 메일을 못 받으셨나요?{" "}
+              <Link
+                href="/auth/verify-email"
+                className="underline underline-offset-4"
+              >
+                다시 보내기
               </Link>
             </p>
           </form>

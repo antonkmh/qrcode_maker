@@ -2,6 +2,7 @@ import { redirect } from "next/navigation"
 
 import { LogoutButton } from "@/components/logout-button"
 import { QrGenerator } from "@/components/qr-generator"
+import { isEmailVerified } from "@/lib/auth"
 import { createClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
@@ -10,7 +11,6 @@ export const revalidate = 0
 export default async function DashboardPage() {
   const supabase = await createClient()
 
-  // Use Auth server validation (not cookie-only claims) before reading private data.
   const {
     data: { user },
     error,
@@ -18,6 +18,11 @@ export default async function DashboardPage() {
 
   if (error || !user) {
     redirect("/auth/login?next=/dashboard")
+  }
+
+  if (!isEmailVerified(user)) {
+    await supabase.auth.signOut()
+    redirect("/auth/verify-email")
   }
 
   const { data: codes, error: codesError } = await supabase

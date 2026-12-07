@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 import { Open_Sans } from "next/font/google"
 
+import { AuthEventHandler } from "@/components/auth-event-handler"
+
 import "./globals.css"
 
 const openSans = Open_Sans({
@@ -16,7 +18,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className={`${openSans.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="min-h-full flex flex-col font-sans">
+        <AuthEventHandler />
+        {children}
+      </body>
     </html>
   )
 }

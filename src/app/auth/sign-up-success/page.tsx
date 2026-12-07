@@ -1,5 +1,6 @@
 import Link from "next/link"
 
+import { ResendConfirmationForm } from "@/components/resend-confirmation-form"
 import { buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -16,19 +17,21 @@ export default function Page() {
       <div className="w-full max-w-sm">
         <Card>
           <CardHeader>
-            <CardTitle>계정이 생성되었습니다</CardTitle>
-            <CardDescription>바로 로그인할 수 있습니다</CardDescription>
+            <CardTitle>이메일을 확인해 주세요</CardTitle>
+            <CardDescription>가입을 완료하려면 인증이 필요합니다</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-6">
             <p className="text-sm text-muted-foreground">
-              계정이 준비되었습니다. 이 프로젝트에서는 이메일 확인이 자동으로
-              처리되므로 바로 로그인하세요.
+              입력하신 주소로 인증 메일을 보냈습니다. 메일 안의 링크를 눌러
+              인증을 완료한 뒤 로그인해 주세요. 메일이 오지 않으면 스팸함을
+              확인하거나 아래에서 다시 요청할 수 있습니다.
             </p>
+            <ResendConfirmationForm />
             <Link
               href="/auth/login"
               className={cn(buttonVariants({ className: "w-full" }))}
             >
-              로그인하러 가기
+              로그인으로 이동
             </Link>
           </CardContent>
         </Card>

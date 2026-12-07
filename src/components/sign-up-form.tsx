@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { MIN_PASSWORD_LENGTH } from "@/lib/auth"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 
@@ -34,6 +35,12 @@ export function SignUpForm({
     setIsLoading(true)
     setError(null)
 
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다`)
+      setIsLoading(false)
+      return
+    }
+
     if (password !== repeatPassword) {
       setError("비밀번호가 일치하지 않습니다")
       setIsLoading(false)
@@ -41,29 +48,19 @@ export function SignUpForm({
     }
 
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
+      const { error } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/confirm?next=/dashboard`,
+          // PKCE confirm route — never trust open redirects.
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
         },
       })
       if (error) throw error
 
-      if (data.session) {
-        window.location.assign("/dashboard")
-        return
-      }
-
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-      if (!signInError) {
-        window.location.assign("/dashboard")
-        return
-      }
-
+      // Always require email verification before access.
+      // Do not auto-login even if a session is returned.
+      await supabase.auth.signOut()
       router.push("/auth/sign-up-success")
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "오류가 발생했습니다")
@@ -77,7 +74,9 @@ export function SignUpForm({
       <Card>
         <CardHeader>
           <CardTitle>회원가입</CardTitle>
-          <CardDescription>새 계정을 만들어 주세요</CardDescription>
+          <CardDescription>
+            가입 후 이메일 인증을 완료해야 서비스를 이용할 수 있습니다
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSignUp} className="flex flex-col gap-6">
@@ -100,9 +99,13 @@ export function SignUpForm({
                 type="password"
                 autoComplete="new-password"
                 required
+                minLength={MIN_PASSWORD_LENGTH}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <p className="text-xs text-muted-foreground">
+                최소 {MIN_PASSWORD_LENGTH}자 이상
+              </p>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="repeat-password">비밀번호 확인</Label>
@@ -111,6 +114,7 @@ export function SignUpForm({
                 type="password"
                 autoComplete="new-password"
                 required
+                minLength={MIN_PASSWORD_LENGTH}
                 value={repeatPassword}
                 onChange={(e) => setRepeatPassword(e.target.value)}
               />
