@@ -21,7 +21,7 @@ export default async function DashboardPage() {
   }
 
   if (!isEmailVerified(user)) {
-    await supabase.auth.signOut()
+    // Keep the session (and PKCE verifier) so the confirm email still works.
     redirect("/auth/verify-email")
   }
 

@@ -32,13 +32,14 @@ export function ForgotPasswordForm({
     setError(null)
 
     try {
-      const redirectTo = new URL("/auth/callback", window.location.origin)
-      redirectTo.searchParams.set("next", "/auth/update-password")
+      // Default Supabase email templates use ConfirmationURL → redirect_to.
+      // Must be this origin so local tests don't fall through to Vercel Site URL.
+      const redirectTo = `${window.location.origin}/auth/update-password`
 
       const { error } = await supabase.auth.resetPasswordForEmail(
         email.trim().toLowerCase(),
         {
-          redirectTo: redirectTo.toString(),
+          redirectTo,
         }
       )
       if (error) throw error
@@ -60,8 +61,8 @@ export function ForgotPasswordForm({
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">
-              가입된 이메일이라면 재설정 링크가 발송됩니다. 메일 안의 링크를
-              누르면 새 비밀번호 입력 화면으로 이동합니다.
+              가입된 이메일이라면 재설정 링크가 발송됩니다. 메일을 요청한 같은
+              브라우저에서 링크를 열어 주세요.
             </p>
             <Link
               href="/auth/login"

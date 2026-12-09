@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth"
 import { createClient } from "@/lib/supabase/client"
+import { completePkceFromUrlCode } from "@/lib/supabase/complete-pkce"
 import { cn } from "@/lib/utils"
 
 export function UpdatePasswordForm({
@@ -38,13 +39,13 @@ export function UpdatePasswordForm({
       const params = new URLSearchParams(window.location.search)
       const code = params.get("code")
       if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code)
-        if (error && !cancelled) {
-          setError(error.message)
-          setIsChecking(false)
-          return
-        }
+        const { user, error } = await completePkceFromUrlCode(code)
         window.history.replaceState({}, "", "/auth/update-password")
+        if (cancelled) return
+        setIsReady(Boolean(user))
+        setError(user ? null : error)
+        setIsChecking(false)
+        return
       }
 
       const {

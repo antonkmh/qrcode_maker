@@ -55,7 +55,7 @@ export function LoginForm({
       if (error) throw error
 
       if (!isEmailVerified(data.user)) {
-        await supabase.auth.signOut()
+        // Keep cookies so a pending email-confirm PKCE verifier is not wiped.
         window.location.assign("/auth/verify-email")
         return
       }

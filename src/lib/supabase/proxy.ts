@@ -38,15 +38,40 @@ export async function updateSession(request: NextRequest) {
   const { url, key } = getSupabaseEnv()
   const { pathname, searchParams } = request.nextUrl
 
-  // If a recovery/signup PKCE code lands on Site URL `/`, forward it to callback.
+  // Failed email links often land on Site URL `/` with error params.
+  if (
+    pathname === "/" &&
+    (searchParams.has("error") || searchParams.has("error_code"))
+  ) {
+    const errorUrl = request.nextUrl.clone()
+    errorUrl.pathname = "/auth/error"
+    const description =
+      searchParams.get("error_description") ??
+      searchParams.get("error_code") ??
+      searchParams.get("error") ??
+      "인증 링크가 만료되었거나 유효하지 않습니다"
+    errorUrl.search = `?error=${encodeURIComponent(description)}`
+    return withNoStore(NextResponse.redirect(errorUrl))
+  }
+
+  // Auth codes that fall back to Site URL `/` must not render the home page.
   if (pathname === "/" && searchParams.has("code")) {
     const callbackUrl = request.nextUrl.clone()
     callbackUrl.pathname = "/auth/callback"
     if (!callbackUrl.searchParams.get("next")) {
-      // Prefer password update for orphaned recovery codes; signup should
-      // use an explicit redirectTo with next=/dashboard.
       callbackUrl.searchParams.set("next", "/auth/update-password")
     }
+    return withNoStore(NextResponse.redirect(callbackUrl))
+  }
+
+  // Ensure callback without next still reaches the password form for recovery.
+  if (
+    pathname === "/auth/callback" &&
+    searchParams.has("code") &&
+    !searchParams.get("next")
+  ) {
+    const callbackUrl = request.nextUrl.clone()
+    callbackUrl.searchParams.set("next", "/auth/update-password")
     return withNoStore(NextResponse.redirect(callbackUrl))
   }
 
@@ -88,8 +113,9 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Unverified sessions must not reach protected app routes.
+  // Do not signOut here — that wipes the PKCE code verifier and breaks
+  // the email confirmation link in the same browser.
   if (user && !isEmailVerified(user) && !pathname.startsWith("/auth")) {
-    await supabase.auth.signOut()
     const redirectResponse = NextResponse.redirect(
       new URL("/auth/verify-email", request.url)
     )

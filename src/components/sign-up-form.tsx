@@ -52,15 +52,15 @@ export function SignUpForm({
         email: email.trim().toLowerCase(),
         password,
         options: {
-          // PKCE confirm route — never trust open redirects.
+          // Default templates redirect here with ?code= after verify.
           emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
         },
       })
       if (error) throw error
 
-      // Always require email verification before access.
-      // Do not auto-login even if a session is returned.
-      await supabase.auth.signOut()
+      // Do NOT signOut here — it clears the PKCE code verifier cookie and
+      // breaks the email confirmation link ("code verifier not found").
+      // Unverified sessions are blocked from protected routes in proxy.ts.
       router.push("/auth/sign-up-success")
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "오류가 발생했습니다")

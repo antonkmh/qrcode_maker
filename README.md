@@ -33,27 +33,32 @@ Set:
 - Authentication → Providers → Email
   - **Confirm email**: ON (required)
 - Authentication → URL Configuration
-  - Site URL: `http://localhost:3000` (and your Vercel URL in production)
-  - Redirect URLs (필수):
+  - Site URL: 로컬 개발 중에는 `http://localhost:3000`, 배포 후 메일 테스트는
+    `https://qrcode-maker-antonkmh-5906.vercel.app` (실패/만료 링크가 여기로 감)
+  - Redirect URLs — **로컬·Vercel 둘 다** 넣어야 함. 없으면 redirectTo가 무시되고 Site URL로 감:
+    - `http://localhost:3000/**`
     - `http://localhost:3000/auth/callback`
     - `http://localhost:3000/auth/confirm`
     - `http://localhost:3000/auth/update-password`
-    - `https://YOUR_VERCEL_DOMAIN/auth/callback`
-    - `https://YOUR_VERCEL_DOMAIN/auth/confirm`
-    - `https://YOUR_VERCEL_DOMAIN/auth/update-password`
-- Reset password 템플릿 권장 링크:
+    - `https://qrcode-maker-antonkmh-5906.vercel.app/**`
+    - `https://qrcode-maker-antonkmh-5906.vercel.app/auth/callback`
+    - `https://qrcode-maker-antonkmh-5906.vercel.app/auth/confirm`
+    - `https://qrcode-maker-antonkmh-5906.vercel.app/auth/update-password`
+- **중요 (로컬 vs Vercel):** Site URL이 Vercel이면, 만료/실패한 메일 링크는 Vercel로 떨어집니다.
+  로컬에서 재설정 테스트할 때는 앱(`localhost:3000`)에서 메일을 보내고, Redirect URLs에
+  `http://localhost:3000/**`가 있어야 합니다(이미 있으면 OK).
+- Gmail 등이 링크를 미리 열면 토큰이 소진되어 `otp_expired`로 Site URL(Vercel)에 갑니다.
+  커스텀 SMTP를 켜면 아래처럼 `token_hash` + `/auth/confirm` 버튼 확인 템플릿을 쓸 수 있습니다:
 
 ```html
-<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/auth/update-password">
+<!-- Reset password (custom SMTP 필요) -->
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery&next=/auth/update-password">
   Reset password
 </a>
-```
 
-- Confirm signup 템플릿 예시:
-
-```html
-<a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=signup&next=/dashboard">
-  Confirm email
+<!-- Confirm signup (custom SMTP 필요) -->
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=signup&next=/dashboard">
+  Confirm email address
 </a>
 ```
 
